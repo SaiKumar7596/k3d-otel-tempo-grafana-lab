@@ -157,13 +157,34 @@ Ensure the following tools are available in your development environment:
 
 This implementation uses GitHub Codespaces as the development environment.
 
-### Step 1: Create the K3d cluster
+### Step 1: Install and Create the K3d cluster
+
+
+Install K3d using the official installation script:
+
+```bash
+curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+```
+
+Verify the installation:
+
+```bash
+k3d version
+```
 
 Create a lightweight Kubernetes cluster with one server node and no additional agent nodes.
 
 ```bash
-k3d cluster create otel-tempo-lab --servers 1 --agents 0
+k3d cluster create ai-devops-lab \
+  --servers 1 \
+  --agents 0 \
+  --k3s-arg "--disable=traefik@server:0"
 ```
+**Command explanation:**
+
+- `--servers 1`: Creates one Kubernetes server node.
+- `--agents 0`: Does not create additional worker nodes.
+- `--disable=traefik@server:0`: Disables the default Traefik ingress controller on the server node.
 
 Verify the cluster:
 
