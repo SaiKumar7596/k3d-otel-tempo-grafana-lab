@@ -1,0 +1,114 @@
+# Run one central Collector Pod instead of one Pod per node.
+mode: deployment
+replicaCount: 1
+
+# Use the lightweight core Collector image.
+# The executable name must be otelcol for this image.
+image:
+  repository: otel/opentelemetry-collector
+
+command:
+  name: otelcol
+
+# Give the Collector a predictable Kubernetes Service name.
+fullnameOverride: otel-collector
+
+# Disable Kubernetes-specific scraping presets.
+# This lab focuses on application traces.
+presets:
+  logsCollection:
+    enabled: false
+  hostMetrics:
+    enabled: false
+  kubeletMetrics:
+    enabled: false
+  clusterMetrics:
+    enabled: false
+  kubernetesEvents:
+    enabled: false
+  kubernetesAttributes:
+    enabled: false
+
+# Keep resource consumption low for the K3d environment.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+# Expose OTLP gRPC and HTTP receiver ports through the Service.
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    protocol: TCP
+    appProtocol: grpc
+
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    protocol: TCP
+
+config:
+  # Receivers accept telemetry from instrumented applications.
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+    # Remove unused default receivers.
+    jaeger: null
+    prometheus: null
+    zipkin: null
+
+  # Processors protect memory and group spans before exporting.
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_mib: 96
+      spike_limit_mib: 24
+
+    batch:
+      timeout: 5s
+      send_batch_size: 512
+
+  # Exporters define where the collected traces are sent.
+  exporters:
+    debug:
+      verbosity: basic
+
+    otlp/tempo:
+      endpoint: tempo.monitoring.svc.cluster.local:4317
+      tls:
+        insecure: true
+
+  # Keep the Collector health-check extension.
+  extensions:
+    health_check:
+      endpoint: ${env:MY_POD_IP}:13133
+
+  # Wire the trace pipeline together.
+  service:
+    extensions:
+      - health_check
+
+    pipelines:
+      logs: null
+      metrics: null
+
+      traces:
+        receivers:
+          - otlp
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - otlp/tempo
+          - debug

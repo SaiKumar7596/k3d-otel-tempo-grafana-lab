@@ -1,0 +1,61 @@
+# Run one Tempo instance for our single-node K3d lab.
+replicas: 1
+
+# Use a predictable Kubernetes Service name.
+fullnameOverride: tempo
+
+# No PVC or external disk is required for this lab.
+persistence:
+  enabled: false
+
+# Configure Tempo's core settings.
+tempo:
+  # Keep traces for one hour.
+  retention: 1h
+
+  # Avoid reserving unnecessary memory for the ballast.
+  memBallastSizeMbs: 0
+
+  # Resource limits suitable for the K3d environment.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  # Accept traces through OTLP gRPC and HTTP.
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+  # Store traces using the local filesystem.
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+
+# Enable the Tempo Query component as required.
+tempoQuery:
+  enabled: true
+  service:
+    port: 16686
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 96Mi
+
+# Enable ServiceMonitor as required.
+serviceMonitor:
+  enabled: true

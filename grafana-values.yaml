@@ -1,0 +1,36 @@
+# Run one Grafana instance.
+replicas: 1
+
+# Lab credentials.
+adminUser: admin
+adminPassword: admin123
+
+# No persistent disk required.
+persistence:
+  enabled: false
+
+# Configure Tempo as the only datasource.
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.monitoring.svc.cluster.local:3200
+        isDefault: true
+        editable: true
+
+# Keep Grafana resource usage suitable for K3d.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Use an internal Kubernetes Service.
+service:
+  type: ClusterIP
+  port: 80
